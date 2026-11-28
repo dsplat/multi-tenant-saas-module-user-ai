@@ -77,7 +77,7 @@ class UserAiStreamResolveController extends BaseController
 
         $data = $request->validate([
             'conversation_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
-            'source' => ['sometimes', 'nullable', 'string', 'in:' . implode(',', UserAiConversation::SOURCES)],
+            'source' => ['sometimes', 'nullable', 'string', 'in:'.implode(',', UserAiConversation::SOURCES)],
             'messages' => ['sometimes', 'array', 'max:40'],
             'messages.*.role' => ['required', 'in:user,assistant'],
             'messages.*.content' => ['required', 'string', 'max:20000'],
