@@ -129,6 +129,10 @@ return [
         'attachment_max_mb' => (int) env('USER_AI_ATTACHMENT_MAX_MB', 10),
         'attachment_max_chars' => (int) env('USER_AI_ATTACHMENT_MAX_CHARS', 12000),
         'asr_max_seconds' => (int) env('USER_AI_ASR_MAX_SECONDS', 120),
+        // 媒体无 provider token 时的内部配额估算（1 token/KB，0=不估算）；仅用于防刷，不等于供应商计费。
+        'token_estimate_per_kb' => (int) env('USER_AI_MEDIA_TOKEN_ESTIMATE_PER_KB', 1),
+        // 可选成本估算（微元/MB，0=unknown）；写入 AiRequest.cost，供预算聚合。
+        'cost_micro_per_mb' => (int) env('USER_AI_MEDIA_COST_MICRO_PER_MB', 0),
     ],
 
     'conversation' => [

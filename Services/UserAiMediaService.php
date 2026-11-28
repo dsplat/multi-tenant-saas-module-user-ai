@@ -102,6 +102,22 @@ class UserAiMediaService
         $provider = isset($usage['provider']) ? (string) $usage['provider'] : null;
         $durationMs = (int) ($usage['duration_ms'] ?? 0);
         $inputBytes = (int) ($usage['input_bytes'] ?? $file->getSize());
+        $tokenUsage = $inputTokens + $outputTokens > 0 ? 'provider' : 'none';
+
+        // 媒体供应商不返回 token（ASR/本地抽取）时，用内部估算扣减配额；
+        // 这是防刷阈值，不是供应商账单口径（供应商账单仍以 AiRequest.metadata 为准）。
+        if ($inputTokens + $outputTokens === 0 && $inputBytes > 0) {
+            $perKb = max(0, (int) config('user-ai.media.token_estimate_per_kb', 1));
+            if ($perKb > 0) {
+                $inputTokens = max(1, (int) ceil($inputBytes / 1024) * $perKb);
+                $tokenUsage = 'estimated';
+            }
+        }
+
+        $costPerMb = max(0, (int) config('user-ai.media.cost_micro_per_mb', 0));
+        $cost = $costPerMb > 0 && $inputBytes > 0
+            ? (int) ceil(($inputBytes / (1024 * 1024)) * $costPerMb)
+            : null;
 
         $metadata = array_merge([
             'media_kind' => $kind,
@@ -109,7 +125,8 @@ class UserAiMediaService
             'duration_ms' => $durationMs,
             'provider' => $provider,
             'model' => $model,
-            'token_usage' => $inputTokens + $outputTokens > 0 ? 'provider' : 'none',
+            'token_usage' => $tokenUsage,
+            'cost_estimated' => $cost !== null,
         ], $extra);
 
         try {
@@ -122,7 +139,7 @@ class UserAiMediaService
                 'input_tokens' => $inputTokens,
                 'output_tokens' => $outputTokens,
                 'response_time_ms' => $durationMs,
-                'cost' => null,
+                'cost' => $cost,
                 'status' => AiRequest::STATUS_SUCCESS,
                 'metadata' => $metadata,
             ]);
