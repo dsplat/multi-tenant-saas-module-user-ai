@@ -5,6 +5,7 @@ use MultiTenantSaas\Modules\AiStreaming\Http\Middleware\VerifyStreamingServiceTo
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiCapabilitiesController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiConversationController;
+use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiMediaController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiStreamMessageController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiStreamResolveController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiStreamToolController;
@@ -40,6 +41,16 @@ Route::get('/user-ai/capabilities', UserAiCapabilitiesController::class)
 
 Route::post('/user-ai/ask', [UserAiController::class, 'ask'])
     ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
+
+/*
+| C 端媒体（附件/ASR）：媒体专用限流（tenant+actor），不占普通问答桶。
+| 文件/音频不落盘；计量/配额/审计由 UserAiMediaService 统一处理。
+*/
+Route::post('/user-ai/attachments/extract', [UserAiMediaController::class, 'extract'])
+    ->middleware([EnsureExternalActor::class, 'throttle:user-ai-media']);
+
+Route::post('/user-ai/transcribe', [UserAiMediaController::class, 'transcribe'])
+    ->middleware([EnsureExternalActor::class, 'throttle:user-ai-media']);
 
 /*
 |--------------------------------------------------------------------------

@@ -8,6 +8,8 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use MultiTenantSaas\Context\ActorContext;
+use MultiTenantSaas\Context\TenantContext;
 use MultiTenantSaas\Contracts\AiTextServiceContract;
 use MultiTenantSaas\Contracts\ToolRegistryContract;
 use MultiTenantSaas\Contracts\UserAccessPolicyContract;
@@ -91,6 +93,24 @@ class UserAiServiceProvider extends ModuleServiceProvider
         RateLimiter::for('user-ai', function (Request $request) {
             return Limit::perMinute((int) config('user-ai.throttle.per_minute', 20))
                 ->by($request->ip());
+        });
+
+        // 媒体端点限流：按 tenant + actor 分桶（actor 未装载时用 bearer token 哈希，
+        // 避免共享出口 IP 的 NAT 用户互相 429；两者都缺失才回落 IP）。
+        RateLimiter::for('user-ai-media', function (Request $request) {
+            $tenant = (string) (TenantContext::getId() ?? $request->input('tenant_slug', '0'));
+            $actor = (string) (ActorContext::getId() ?? '');
+            if ($actor === '') {
+                $token = (string) $request->bearerToken();
+                $actor = $token !== '' ? 'token:'.hash('sha256', $token) : 'ip:'.$request->ip();
+            }
+
+            $key = $tenant.':'.$actor;
+
+            return [
+                Limit::perMinute((int) config('user-ai.media.per_minute', 6))->by($key),
+                Limit::perDay((int) config('user-ai.media.per_day', 50))->by($key),
+            ];
         });
 
         // 流式契约限流器：Node→PHP 走 127.0.0.1 回环，$request->ip() 恒为回环地址，
