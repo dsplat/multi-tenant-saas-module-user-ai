@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MultiTenantSaas\Modules\UserAi\Services;
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use MultiTenantSaas\Context\ActorContext;
 use MultiTenantSaas\Context\TenantContext;
 use MultiTenantSaas\Exceptions\DomainException;
@@ -143,8 +144,15 @@ class UserAiMediaService
                 'status' => AiRequest::STATUS_SUCCESS,
                 'metadata' => $metadata,
             ]);
-        } catch (\Throwable) {
-            // Ai 模块未装/表缺失时不能让媒体结果本身失败；审计/配额仍尽力执行
+        } catch (\Throwable $e) {
+            // Ai 模块未装/表缺失时不能让媒体结果本身失败；审计/配额仍尽力执行。
+            // 只记错误摘要，不记附件/音频正文。
+            Log::warning('UserAiMedia: AiRequest 写入失败', [
+                'kind' => $kind,
+                'tenant_id' => $tenantId,
+                'actor_id' => $actorId,
+                'error' => $e->getMessage(),
+            ]);
         }
 
         if ($inputTokens + $outputTokens > 0) {

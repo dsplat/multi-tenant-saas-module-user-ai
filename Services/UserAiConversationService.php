@@ -156,15 +156,54 @@ class UserAiConversationService
             ->limit($turns * 2)
             ->get()
             ->reverse()
-            // 空内容消息（纯工具轮的 assistant 占位）不进提示词：空 content 会让
-            // 模型上下文出现无意义的空轮次
-            ->filter(static fn (UserAiMessage $message): bool => trim((string) $message->content) !== '')
+            // 空内容消息（纯工具轮的 assistant 占位）不进提示词；但 user 消息即使
+            // 正文为空，只要带附件也要保留（附件正文在回放时补进上下文）。
+            ->filter(static fn (UserAiMessage $message): bool => trim((string) $message->content) !== ''
+                || ($message->role === UserAiMessage::ROLE_USER && ! empty($message->attachments)))
             ->values()
-            ->map(static fn (UserAiMessage $message): array => [
-                'role' => (string) $message->role,
-                'content' => (string) $message->content,
-            ])
+            ->map(function (UserAiMessage $message): array {
+                $content = (string) $message->content;
+
+                if ($message->role === UserAiMessage::ROLE_USER && ! empty($message->attachments)) {
+                    $content = $this->contextWithAttachments($content, (array) $message->attachments);
+                }
+
+                return [
+                    'role' => (string) $message->role,
+                    'content' => $content,
+                ];
+            })
             ->all();
+    }
+
+    /**
+     * 把附件文本拼进「模型上下文」的 user 消息副本；落库 content 保持纯净。
+     *
+     * @param  array<int, array<string, mixed>>  $attachments
+     */
+    public function contextWithAttachments(string $content, array $attachments): string
+    {
+        $parts = [];
+
+        if (trim($content) !== '') {
+            $parts[] = trim($content);
+        }
+
+        foreach ($attachments as $attachment) {
+            if (! is_array($attachment)) {
+                continue;
+            }
+
+            $body = trim((string) ($attachment['content'] ?? ''));
+            if ($body === '') {
+                continue;
+            }
+
+            $filename = trim((string) ($attachment['filename'] ?? '附件'));
+            $parts[] = "[附件：{$filename}]\n{$body}";
+        }
+
+        return implode("\n\n", $parts);
     }
 
     /**

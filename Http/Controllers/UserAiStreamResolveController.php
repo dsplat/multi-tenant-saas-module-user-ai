@@ -141,6 +141,10 @@ class UserAiStreamResolveController extends BaseController
             )),
         );
 
+        // 附件正文只注入「模型上下文副本」，不改 $messages / 落库 content；
+        // titleFrom() 仍只看用户输入，附件正文不污染标题。
+        $contextMessages = $this->withAttachmentContext($messages, (array) ($data['attachments'] ?? []));
+
         $payload = [
             'request_id' => (string) $this->idGenerator->generate(),
             'tenant_id' => $tenantId,
@@ -166,7 +170,7 @@ class UserAiStreamResolveController extends BaseController
 
         try {
             app(AiUsageReservationService::class)
-                ->reserveStream($payload, $messages, 'user-ai-stream', true);
+                ->reserveStream($payload, $contextMessages, 'user-ai-stream', true);
         } catch (DomainException $exception) {
             return response()->json(['success' => false, 'message' => $exception->getMessage()], $exception->getStatusCode());
         }
@@ -198,6 +202,38 @@ class UserAiStreamResolveController extends BaseController
      *
      * @param  array<int, array{role: string, content: string}>  $messages
      */
+    /**
+     * 把 attachments 文本拼进本轮最后一条 user 消息的副本。
+     *
+     * @param  array<int, array{role: string, content: string}>  $messages
+     * @param  array<int, array<string, mixed>>  $attachments
+     * @return array<int, array{role: string, content: string}>
+     */
+    private function withAttachmentContext(array $messages, array $attachments): array
+    {
+        if ($attachments === []) {
+            return $messages;
+        }
+
+        for ($index = count($messages) - 1; $index >= 0; $index--) {
+            if (($messages[$index]['role'] ?? null) === 'user') {
+                $messages[$index]['content'] = $this->conversations->contextWithAttachments(
+                    (string) ($messages[$index]['content'] ?? ''),
+                    $attachments,
+                );
+
+                return $messages;
+            }
+        }
+
+        $messages[] = [
+            'role' => 'user',
+            'content' => $this->conversations->contextWithAttachments('', $attachments),
+        ];
+
+        return $messages;
+    }
+
     private function lastUserMessage(array $messages): ?string
     {
         foreach (array_reverse($messages) as $message) {
