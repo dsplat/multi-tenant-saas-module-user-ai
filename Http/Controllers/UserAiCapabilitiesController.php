@@ -7,6 +7,7 @@ namespace MultiTenantSaas\Modules\UserAi\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use MultiTenantSaas\Context\TenantContext;
 use MultiTenantSaas\Http\Controllers\BaseController;
+use MultiTenantSaas\Modules\UserAi\Models\UserAiConversation;
 use MultiTenantSaas\Modules\UserAi\Services\UserAiProfileSource;
 
 /**
@@ -71,6 +72,27 @@ class UserAiCapabilitiesController extends BaseController
                 'streaming' => (bool) config('ai-streaming.enabled', true),
                 'requires_auth' => true,
                 'tools' => $tools,
+                'protocol_version' => 1,
+                'supported_sources' => UserAiConversation::SOURCES,
+                'features' => [
+                    'attachments' => (bool) config('user-ai.media.attachments_enabled', true),
+                    // ASR 依赖 L1 平台配置；未配置时前端隐藏麦克风（不报 503）
+                    'asr' => (bool) config('user-ai.media.asr_enabled', true)
+                        && (bool) config('ai.asr.enabled', false),
+                    'conversations' => true,
+                    'streaming' => (bool) config('ai-streaming.enabled', true),
+                ],
+                'limits' => [
+                    'input_max_chars' => max(1, (int) ($ui['input_max_chars'] ?? 2000)),
+                    'attachment_max_mb' => max(1, (int) config('user-ai.media.attachment_max_mb', 10)),
+                    'attachment_max_chars' => max(1, (int) config('user-ai.media.attachment_max_chars', 12000)),
+                    'asr_max_seconds' => max(1, (int) config('user-ai.media.asr_max_seconds', 120)),
+                    'history_limit' => max(0, (int) config('user-ai.ask.max_history_turns', 6) * 2),
+                ],
+                'conversation' => [
+                    'list' => '/api/v1/user-ai/conversations',
+                    'restore' => true,
+                ],
             ],
         ]);
     }

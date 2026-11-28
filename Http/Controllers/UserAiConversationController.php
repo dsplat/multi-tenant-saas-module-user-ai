@@ -55,9 +55,19 @@ class UserAiConversationController extends BaseController
 
     public function show(Request $request, int $id): JsonResponse
     {
+        $validated = $request->validate([
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'before_sequence' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ]);
+
         [$tenantId, $userId] = $this->identity();
 
         $conversation = $this->conversations->findOwned($tenantId, $userId, $id);
+        $page = $this->conversations->messagesFor(
+            $conversation,
+            (int) ($validated['limit'] ?? 50),
+            isset($validated['before_sequence']) ? (int) $validated['before_sequence'] : null,
+        );
 
         return response()->json([
             'success' => true,
@@ -70,7 +80,9 @@ class UserAiConversationController extends BaseController
                     'last_message_at' => $conversation->last_message_at?->toDateTimeString(),
                     'created_at' => $conversation->created_at?->toDateTimeString(),
                 ],
-                'messages' => $this->conversations->messagesFor($conversation),
+                'messages' => $page['messages'],
+                'has_more' => $page['has_more'],
+                'next_before_sequence' => $page['next_before_sequence'],
             ],
         ]);
     }

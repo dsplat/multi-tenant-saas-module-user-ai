@@ -77,10 +77,15 @@ class UserAiStreamResolveController extends BaseController
 
         $data = $request->validate([
             'conversation_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
-            'source' => ['sometimes', 'nullable', 'string', 'in:' . UserAiConversation::SOURCE_H5 . ',' . UserAiConversation::SOURCE_MINIAPP],
+            'source' => ['sometimes', 'nullable', 'string', 'in:' . implode(',', UserAiConversation::SOURCES)],
             'messages' => ['sometimes', 'array', 'max:40'],
             'messages.*.role' => ['required', 'in:user,assistant'],
             'messages.*.content' => ['required', 'string', 'max:20000'],
+            'attachments' => ['sometimes', 'array', 'max:5'],
+            'attachments.*.filename' => ['required', 'string', 'max:255'],
+            'attachments.*.format' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'attachments.*.content' => ['sometimes', 'nullable', 'string', 'max:12000'],
+            'attachments.*.truncated' => ['sometimes', 'boolean'],
         ]);
 
         $messages = $data['messages'] ?? [];
@@ -169,8 +174,12 @@ class UserAiStreamResolveController extends BaseController
         // 本轮最后一条 user 消息落库（assistant/tool 由 Node 流结束时上报）。
         // 放在预留成功之后：被配额/上下文门拒绝的请求不留半截会话消息。
         $lastUser = $this->lastUserMessage($messages);
-        if ($lastUser !== null) {
-            $this->conversations->appendUserMessage($conversation, $lastUser);
+        if ($lastUser !== null || ! empty($data['attachments'])) {
+            $this->conversations->appendUserMessage(
+                $conversation,
+                $lastUser ?? '',
+                array_values((array) ($data['attachments'] ?? [])),
+            );
         }
 
         // direct 模式：下发 api_key（仅限 Node 与 PHP 同机/内网回环链路）

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MultiTenantSaas\Modules\UserAi\Services;
 
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use MultiTenantSaas\Exceptions\DomainException;
 use MultiTenantSaas\Modules\UserAi\Models\UserAiConversation;
 use MultiTenantSaas\Modules\UserAi\Models\UserAiMessage;
 use MultiTenantSaas\Scopes\TenantScope;
@@ -27,6 +28,9 @@ class UserAiConversationService
     /** 单页会话上限（防大页拖库） */
     private const MAX_PER_PAGE = 100;
 
+    /** 单页消息上限（评审 P0-7） */
+    private const MAX_MESSAGE_LIMIT = 100;
+
     /**
      * 续接或新建会话
      *
@@ -44,7 +48,7 @@ class UserAiConversationService
         }
 
         if (! in_array($source, UserAiConversation::SOURCES, true)) {
-            $source = UserAiConversation::SOURCE_H5;
+            throw new DomainException('不支持的会话来源');
         }
 
         return UserAiConversation::create([
@@ -75,11 +79,13 @@ class UserAiConversationService
     /**
      * 追加本轮用户消息，并在首条消息时生成会话标题
      */
-    public function appendUserMessage(UserAiConversation $conversation, string $content): UserAiMessage
+    public function appendUserMessage(UserAiConversation $conversation, string $content, array $attachments = []): UserAiMessage
     {
         $content = trim($content);
 
-        $message = $this->append($conversation, UserAiMessage::ROLE_USER, $content);
+        $message = $this->append($conversation, UserAiMessage::ROLE_USER, $content, [
+            'attachments' => $attachments !== [] ? $attachments : null,
+        ]);
 
         if (trim((string) $conversation->title) === '') {
             $conversation->forceFill(['title' => $this->titleFrom($content)])->save();
@@ -166,24 +172,40 @@ class UserAiConversationService
      *
      * @return array<int, array<string, mixed>>
      */
-    public function messagesFor(UserAiConversation $conversation): array
+    public function messagesFor(UserAiConversation $conversation, int $limit = 50, ?int $beforeSequence = null): array
     {
-        return UserAiMessage::query()
+        $limit = max(1, min(self::MAX_MESSAGE_LIMIT, $limit));
+
+        $query = UserAiMessage::query()
             ->where('tenant_id', $conversation->tenant_id)
             ->where('conversation_id', $conversation->conversation_id)
-            ->orderBy('sequence')
-            ->get()
-            ->map(static fn (UserAiMessage $message): array => [
-                'message_id' => (int) $message->message_id,
-                'role' => (string) $message->role,
-                'content' => $message->content,
-                'tool_name' => $message->tool_name,
-                'tool_calls' => $message->tool_calls,
-                'sources' => $message->sources,
-                'usage' => $message->usage,
-                'created_at' => $message->created_at?->toDateTimeString(),
-            ])
-            ->all();
+            ->orderByDesc('sequence');
+
+        if ($beforeSequence !== null) {
+            $query->where('sequence', '<', $beforeSequence);
+        }
+
+        $rows = $query->limit($limit + 1)->get();
+        $hasMore = $rows->count() > $limit;
+        $page = $rows->take($limit)->reverse()->values();
+
+        $messages = $page->map(static fn (UserAiMessage $message): array => [
+            'message_id' => (int) $message->message_id,
+            'role' => (string) $message->role,
+            'content' => $message->content,
+            'tool_name' => $message->tool_name,
+            'tool_calls' => $message->tool_calls,
+            'sources' => $message->sources,
+            'attachments' => $message->attachments,
+            'usage' => $message->usage,
+            'created_at' => $message->created_at?->toDateTimeString(),
+        ])->all();
+
+        return [
+            'messages' => $messages,
+            'has_more' => $hasMore,
+            'next_before_sequence' => $hasMore ? (int) $page->first()->sequence : null,
+        ];
     }
 
     /**

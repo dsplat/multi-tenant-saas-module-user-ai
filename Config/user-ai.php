@@ -111,6 +111,26 @@ return [
     | retention_days：留存天数（0 = 不清理；`user-ai:prune-conversations` 读取）。
     |
     */
+    /*
+    |--------------------------------------------------------------------------
+    | C 端媒体能力（附件/ASR）与治理
+    |--------------------------------------------------------------------------
+    |
+    | OCR 默认关闭：M1 只做纯文档提取；开启后走视觉模型并按 usage 计量。
+    | 限流按 tenant_id + actor_id 分桶，避免共享出口 IP 的 NAT 用户互相 429。
+    |
+    */
+    'media' => [
+        'attachments_enabled' => (bool) env('USER_AI_ATTACHMENTS_ENABLED', true),
+        'asr_enabled' => (bool) env('USER_AI_ASR_ENABLED', true),
+        'ocr_enabled' => (bool) env('USER_AI_OCR_ENABLED', false),
+        'per_minute' => (int) env('USER_AI_MEDIA_PER_MINUTE', 6),
+        'per_day' => (int) env('USER_AI_MEDIA_PER_DAY', 50),
+        'attachment_max_mb' => (int) env('USER_AI_ATTACHMENT_MAX_MB', 10),
+        'attachment_max_chars' => (int) env('USER_AI_ATTACHMENT_MAX_CHARS', 12000),
+        'asr_max_seconds' => (int) env('USER_AI_ASR_MAX_SECONDS', 120),
+    ],
+
     'conversation' => [
         'history_turns' => (int) env('USER_AI_CONVERSATION_HISTORY_TURNS', 6),
         'retention_days' => (int) env('USER_AI_CONVERSATION_RETENTION_DAYS', 90),

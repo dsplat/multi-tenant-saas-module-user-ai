@@ -30,7 +30,10 @@ class UserAiConversation extends Model
     /** 小程序端 */
     public const SOURCE_MINIAPP = 'miniapp';
 
-    public const SOURCES = [self::SOURCE_H5, self::SOURCE_MINIAPP];
+    /** PC 工作台 */
+    public const SOURCE_PC = 'pc';
+
+    public const SOURCES = [self::SOURCE_PC, self::SOURCE_H5, self::SOURCE_MINIAPP];
 
     protected $table = 'user_ai_conversations';
 

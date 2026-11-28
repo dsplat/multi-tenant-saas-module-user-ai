@@ -45,7 +45,7 @@ class UserAiMessage extends Model
 
     protected $fillable = [
         'tenant_id', 'conversation_id', 'role', 'content', 'tool_name',
-        'tool_calls', 'sources', 'usage', 'created_at',
+        'tool_calls', 'sources', 'attachments', 'usage', 'created_at',
     ];
 
     protected function casts(): array
@@ -53,6 +53,7 @@ class UserAiMessage extends Model
         return [
             'tool_calls' => 'array',
             'sources' => 'array',
+            'attachments' => 'array',
             'usage' => 'array',
             'created_at' => 'datetime',
             'sequence' => 'integer',
