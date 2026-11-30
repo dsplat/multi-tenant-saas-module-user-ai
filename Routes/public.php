@@ -4,15 +4,17 @@ use Illuminate\Support\Facades\Route;
 use MultiTenantSaas\Modules\AiStreaming\Http\Middleware\VerifyStreamingServiceToken;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiCapabilitiesController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiController;
+use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiConversationController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiEmployeeController;
+use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiHitlController;
+use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiMediaController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiMemoryController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiScheduledTaskController;
-use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiConversationController;
-use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiMediaController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiStreamMessageController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiStreamResolveController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiStreamToolController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiStreamUsageController;
+use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiUsageController;
 use MultiTenantSaas\Modules\UserAi\Http\Middleware\EnsureExternalActor;
 use MultiTenantSaas\Modules\UserAi\Http\Middleware\EnsureExternalStreamActor;
 
@@ -145,4 +147,13 @@ Route::post('/user-ai/scheduled-tasks', [UserAiScheduledTaskController::class, '
 Route::patch('/user-ai/scheduled-tasks/{taskId}/toggle', [UserAiScheduledTaskController::class, 'toggle'])
     ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
 Route::delete('/user-ai/scheduled-tasks/{taskId}', [UserAiScheduledTaskController::class, 'destroy'])
+    ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
+
+/*
+| C 端 HITL 确认回调与本人工作台消耗明细（遵循 EnsureExternalActor 入口闸）
+*/
+Route::post('/user-ai/hitl/{actionId}/decision', [UserAiHitlController::class, 'decide'])
+    ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
+
+Route::get('/user-ai/usage', [UserAiUsageController::class, 'myUsage'])
     ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
