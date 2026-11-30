@@ -5,6 +5,8 @@ use MultiTenantSaas\Modules\AiStreaming\Http\Middleware\VerifyStreamingServiceTo
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiCapabilitiesController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiEmployeeController;
+use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiMemoryController;
+use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiScheduledTaskController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiConversationController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiMediaController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiStreamMessageController;
@@ -120,4 +122,27 @@ Route::get('/user-ai/employees', [UserAiEmployeeController::class, 'index'])
     ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
 
 Route::put('/user-ai/employees/pins', [UserAiEmployeeController::class, 'updatePins'])
+    ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
+
+/*
+| C 端透明个人偏好记忆（用户可见/可编辑/可一键清空）与计划任务（受预算熔断保护）
+*/
+Route::get('/user-ai/memory', [UserAiMemoryController::class, 'show'])
+    ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
+Route::put('/user-ai/memory', [UserAiMemoryController::class, 'update'])
+    ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
+Route::post('/user-ai/memory/notes', [UserAiMemoryController::class, 'addNote'])
+    ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
+Route::delete('/user-ai/memory/notes/{noteId}', [UserAiMemoryController::class, 'deleteNote'])
+    ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
+Route::delete('/user-ai/memory', [UserAiMemoryController::class, 'clear'])
+    ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
+
+Route::get('/user-ai/scheduled-tasks', [UserAiScheduledTaskController::class, 'index'])
+    ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
+Route::post('/user-ai/scheduled-tasks', [UserAiScheduledTaskController::class, 'store'])
+    ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
+Route::patch('/user-ai/scheduled-tasks/{taskId}/toggle', [UserAiScheduledTaskController::class, 'toggle'])
+    ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
+Route::delete('/user-ai/scheduled-tasks/{taskId}', [UserAiScheduledTaskController::class, 'destroy'])
     ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
