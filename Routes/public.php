@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use MultiTenantSaas\Modules\AiStreaming\Http\Middleware\VerifyStreamingServiceToken;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiCapabilitiesController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiController;
+use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiEmployeeController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiConversationController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiMediaController;
 use MultiTenantSaas\Modules\UserAi\Http\Controllers\UserAiStreamMessageController;
@@ -111,3 +112,12 @@ Route::post('/user-ai/stream/usage', UserAiStreamUsageController::class)
 */
 Route::post('/user-ai/stream/messages', UserAiStreamMessageController::class)
     ->middleware([VerifyStreamingServiceToken::class, 'throttle:user-ai-stream', EnsureExternalStreamActor::class]);
+
+/*
+| C 端数字员工动态目录与个人置顶（遵循 EnsureExternalActor 入口闸）
+*/
+Route::get('/user-ai/employees', [UserAiEmployeeController::class, 'index'])
+    ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
+
+Route::put('/user-ai/employees/pins', [UserAiEmployeeController::class, 'updatePins'])
+    ->middleware(['throttle:user-ai', EnsureExternalActor::class]);
