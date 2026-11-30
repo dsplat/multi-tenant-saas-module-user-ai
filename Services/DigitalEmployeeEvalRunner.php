@@ -11,10 +11,12 @@ namespace MultiTenantSaas\Modules\UserAi\Services;
  */
 class DigitalEmployeeEvalRunner
 {
-    /** 高敏行业角色必须保留合规免责护栏 */
+    /** 高敏行业角色必须保留合规免责护栏（整个 med Pack 另按 pack 强制校验） */
     private const HIGH_SENSITIVITY_IDS = [
         'office.finance',
         'office.legal',
+        'office.tax_compliance',
+        'edu.lab_safety',
         'med.clinical_helper',
     ];
 
@@ -38,6 +40,7 @@ class DigitalEmployeeEvalRunner
             $id = (string) ($emp['id'] ?? '');
             if ($id === '' || isset($seenIds[$id])) {
                 $failures[] = "duplicate_or_empty_id:{$id}";
+
                 continue;
             }
             $seenIds[$id] = true;
@@ -58,7 +61,9 @@ class DigitalEmployeeEvalRunner
                 $failures[] = "empty_default_model:{$id}";
             }
 
-            if (in_array($id, self::HIGH_SENSITIVITY_IDS, true) && trim((string) ($emp['compliance_disclaimer'] ?? '')) === '') {
+            $isHighSensitivity = ($emp['pack'] ?? '') === DigitalEmployeePackRegistry::PACK_MED
+                || in_array($id, self::HIGH_SENSITIVITY_IDS, true);
+            if ($isHighSensitivity && trim((string) ($emp['compliance_disclaimer'] ?? '')) === '') {
                 $failures[] = "missing_compliance_disclaimer:{$id}";
             }
         }
