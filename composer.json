@@ -12,7 +12,8 @@
     "php": "^8.3",
     "dsplat/multi-tenant-saas": "^1.0 || ^2.0 || ^3.0",
     "dsplat/multi-tenant-saas-base": "^3.6",
-    "dsplat/multi-tenant-saas-module-ai-streaming": "^3.6"
+    "dsplat/multi-tenant-saas-module-ai-streaming": "^3.6",
+    "symfony/yaml": "^7.0 || ^8.0"
   },
   "extra": {
     "saas": {
