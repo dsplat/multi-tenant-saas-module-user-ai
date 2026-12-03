@@ -56,32 +56,65 @@ class UserAiUsageController extends BaseController
      */
     private function queryAiRequests(int $tenantId, ?int $userId, int $days): array
     {
-        if (! Schema::hasTable('ai_requests')) {
-            return [];
-        }
-
         $since = now()->subDays($days - 1)->startOfDay();
-        $query = DB::table('ai_requests')
-            ->where('tenant_id', $tenantId)
-            ->where('created_at', '>=', $since);
+        $rows = [];
+        $seenRequestIds = [];
 
-        if ($userId !== null && Schema::hasColumn('ai_requests', 'user_id')) {
-            $query->where('user_id', $userId);
+        if (Schema::hasTable('ai_requests')) {
+            $query = DB::table('ai_requests')
+                ->where('tenant_id', $tenantId)
+                ->where('created_at', '>=', $since);
+
+            if ($userId !== null && Schema::hasColumn('ai_requests', 'user_id')) {
+                $query->where('user_id', $userId);
+            }
+
+            foreach ($query->get() as $row) {
+                $reqId = (string) ($row->request_id ?? '');
+                if ($reqId !== '') {
+                    $seenRequestIds[$reqId] = true;
+                }
+                $meta = is_string($row->metadata ?? null) ? json_decode($row->metadata, true) : [];
+                $meta = is_array($meta) ? $meta : [];
+                $costMicro = isset($row->cost_micro)
+                    ? (int) $row->cost_micro
+                    : (int) round(((float) ($row->cost ?? 0)) * 1_000_000);
+                $rows[] = [
+                    'user_id' => (int) ($row->user_id ?? 0),
+                    'prompt_tokens' => (int) ($row->input_tokens ?? $row->prompt_tokens ?? 0),
+                    'completion_tokens' => (int) ($row->output_tokens ?? $row->completion_tokens ?? 0),
+                    'cost_micro' => $costMicro,
+                    'capability' => (string) ($row->capability ?? $meta['capability'] ?? 'chat'),
+                    'billing_unit' => $meta['billing_unit'] ?? 'tokens',
+                    'billing_quantity' => $meta['billing_quantity'] ?? 0,
+                ];
+            }
         }
 
-        $rows = [];
-        foreach ($query->get() as $row) {
-            $meta = is_string($row->metadata ?? null) ? json_decode($row->metadata, true) : [];
-            $meta = is_array($meta) ? $meta : [];
-            $rows[] = [
-                'user_id' => (int) ($row->user_id ?? 0),
-                'prompt_tokens' => (int) ($row->prompt_tokens ?? 0),
-                'completion_tokens' => (int) ($row->completion_tokens ?? 0),
-                'cost_micro' => (int) ($row->cost_micro ?? 0),
-                'capability' => (string) ($row->capability ?? $meta['capability'] ?? 'chat'),
-                'billing_unit' => $meta['billing_unit'] ?? 'tokens',
-                'billing_quantity' => $meta['billing_quantity'] ?? 0,
-            ];
+        if (Schema::hasTable('ai_usage_settlements')) {
+            $sQuery = DB::table('ai_usage_settlements')
+                ->where('tenant_id', $tenantId)
+                ->where('created_at', '>=', $since);
+
+            if ($userId !== null && Schema::hasColumn('ai_usage_settlements', 'actor_id')) {
+                $sQuery->where('actor_id', $userId);
+            }
+
+            foreach ($sQuery->get() as $row) {
+                $reqId = (string) ($row->request_id ?? '');
+                if ($reqId !== '' && isset($seenRequestIds[$reqId])) {
+                    continue;
+                }
+                $rows[] = [
+                    'user_id' => (int) ($row->actor_id ?? 0),
+                    'prompt_tokens' => (int) ($row->input_tokens ?? 0),
+                    'completion_tokens' => (int) ($row->output_tokens ?? 0),
+                    'cost_micro' => (int) ($row->cost_micro ?? 0),
+                    'capability' => (string) ($row->usage_kind ?? 'chat'),
+                    'billing_unit' => 'tokens',
+                    'billing_quantity' => 0,
+                ];
+            }
         }
 
         return $rows;

@@ -80,7 +80,7 @@ class UserAiStreamResolveController extends BaseController
             'source' => ['sometimes', 'nullable', 'string', 'in:'.implode(',', UserAiConversation::SOURCES)],
             'messages' => ['sometimes', 'array', 'max:40'],
             'messages.*.role' => ['required', 'in:user,assistant'],
-            'messages.*.content' => ['required', 'string', 'max:20000'],
+            'messages.*.content' => ['required_without:attachments', 'nullable', 'string', 'max:20000'],
             'attachments' => ['sometimes', 'array', 'max:5'],
             'attachments.*.filename' => ['required', 'string', 'max:255'],
             'attachments.*.format' => ['sometimes', 'nullable', 'string', 'max:32'],
@@ -88,7 +88,13 @@ class UserAiStreamResolveController extends BaseController
             'attachments.*.truncated' => ['sometimes', 'boolean'],
         ]);
 
-        $messages = $data['messages'] ?? [];
+        $messages = array_map(
+            static fn (array $m): array => [
+                'role' => (string) $m['role'],
+                'content' => (string) ($m['content'] ?? ''),
+            ],
+            $data['messages'] ?? [],
+        );
 
         // 归属只认服务端身份（Bearer 经入口闸装载），不接受请求体 user_id
         $userId = (int) (ActorContext::getId() ?? 0);
